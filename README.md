@@ -131,6 +131,10 @@ Each release publishes the app's image on GitHub's registry, and `compose.yml` n
 repository when it cannot be pulled (`build: .`, `pull_policy: missing`); `docker compose build` or
 `docker compose up -d --build` builds it from your checkout. There are two ways, both running the same `compose.yml`.
 
+**Updating from a local image.** An `.env` that still holds `MOONIE_SIGNAL_IMAGE=moonie-signal:local` keeps running
+the image already built under that name after a `git pull`: compose finds it and never pulls nor rebuilds. Clear
+that line to run the published image of the new version, or rebuild with `docker compose up -d --build`.
+
 **Docker Compose or Portainer, without just.** Clone or download the repository, then:
 
 1. `docker network create --internal moonie-signal-hook` once, and attach the webhook receiver to it.
