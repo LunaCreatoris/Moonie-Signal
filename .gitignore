@@ -10,3 +10,4 @@ signal-cli/
 ._*
 .smbdelete*
 CHANGELOG.md
+DECISIONS.md

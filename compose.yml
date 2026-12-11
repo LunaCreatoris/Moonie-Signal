@@ -1,6 +1,7 @@
 # Moonie Signal beside signal-cli-rest-api. Values come from .env (see .env.example), the push token from a file.
-# `docker compose up -d` builds the app's image from this checkout: no image is published, and nothing here needs
-# just. Portainer CE deploys it as a Git-repository stack, with absolute host paths in MOONIE_SIGNAL_DATA_DIR and
+# `docker compose up -d` pulls the app's published image (GitHub's registry, this release's version); when it cannot,
+# or with `docker compose build` / `up --build`, it builds it from this checkout instead. Nothing here needs just.
+# Portainer CE deploys it as a Git-repository stack, with absolute host paths in MOONIE_SIGNAL_DATA_DIR and
 # MOONIE_SIGNAL_SECRETS_DIR, since relative bind mounts there are a Business Edition feature.
 #
 # signal-cli-rest-api's API has no authentication: whatever reaches it owns the Signal account. So the `backend`
@@ -11,10 +12,11 @@ name: moonie-signal
 
 services:
   moonie:
-    image: ${MOONIE_SIGNAL_IMAGE:-moonie-signal:local}
+    # The published image of this version; MOONIE_SIGNAL_IMAGE names another one (moonie-signal:local, for example)
+    image: ${MOONIE_SIGNAL_IMAGE:-ghcr.io/lunacreatoris/moonie-signal:4.0.0}
     build: .
-    # Built on every `up`, so a redeploy (a Portainer Git update included) runs the checkout's code, never a stale tag
-    pull_policy: build
+    # Pulled when missing, built from this checkout when it cannot be pulled
+    pull_policy: missing
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

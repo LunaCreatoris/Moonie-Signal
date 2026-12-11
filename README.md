@@ -1,5 +1,7 @@
 # Moonie Signal
 
+[![ci](https://github.com/LunaCreatoris/Moonie-Signal/actions/workflows/ci.yml/badge.svg)](https://github.com/LunaCreatoris/Moonie-Signal/actions/workflows/ci.yml)
+
 Moonie Signal gives any program a Signal number: one HTTP route to send messages, and every message received
 forwarded to your webhook. Made for automation tools, bots and alert scripts.
 
@@ -13,6 +15,20 @@ accepts a JSON `POST` and answers in JSON), and a phone number for the bot's Sig
 
 **Guide**: a step-by-step user guide, from the first start to troubleshooting, is in
 [English](wiki/guide/en/index.md) and in [French](wiki/guide/fr/index.md). This README is the technical reference.
+
+## Install
+
+The image is published for linux/amd64 and linux/arm64 on GitHub's registry, `ghcr.io/lunacreatoris/moonie-signal`:
+
+```sh
+git clone https://github.com/LunaCreatoris/Moonie-Signal.git && cd Moonie-Signal
+docker pull ghcr.io/lunacreatoris/moonie-signal:4.0.0
+cp .env.example .env   # fill it in, then write secrets/push_token as it says
+docker network create --internal moonie-signal-hook
+docker compose up -d   # the published image; `docker compose up -d --build` builds this checkout instead
+```
+
+Every step, Portainer included, is in [Deploying](#deploying) and in the guide.
 
 ## What it does
 
@@ -63,7 +79,7 @@ Logs carry counts and outcome codes only: never a number, a uuid, a name, a text
 
 `compose.yml` passes every setting above from `.env`; an empty value means the default. It sets the API URL itself
 and does not pass `MOONIE_HTTP_PORT`. Three more variables shape the stack itself, not the app:
-`MOONIE_SIGNAL_IMAGE` (the tag compose builds, `moonie-signal:local` by default), `MOONIE_SIGNAL_DATA_DIR` (the
+`MOONIE_SIGNAL_IMAGE` (the app image, the published one of this version by default), `MOONIE_SIGNAL_DATA_DIR` (the
 signal-cli account folder, `./signal-cli` by default) and `MOONIE_SIGNAL_SECRETS_DIR` (the folder holding
 `push_token`, `./secrets` by default).
 
@@ -90,7 +106,12 @@ variable and the item's position, never its value.
 recipes; the checks run in the pinned Python image, so only Docker and `just` are needed.
 
 - `just test`, `just lint`, `just format`, `just ci` (lint then tests)
-- `just ci` is the only CI: there is no hosted pipeline, and a change merges only on a green local `just ci`
+- `just ci` is the gate, the same everywhere: GitHub Actions runs it on every push to `main` and every pull request
+  (`.github/workflows/ci.yml`), and a change merges only on a green `just ci`
+- `just lint-workflows` lints the workflows (actionlint) and their scripts (ShellCheck); `just ci` runs it
+- A `vX.Y.Z` tag on `main`, equal to `VERSION` in `app.py`, publishes the image for linux/amd64 and linux/arm64 as
+  `ghcr.io/lunacreatoris/moonie-signal:X.Y.Z` and `:latest`, never over a published version, then opens the GitHub
+  release (`.github/workflows/release.yml`, after the same `just ci`)
 - `just build` builds `moonie-signal:local`; `just run`, `just logs` and `just stop` start, follow and stop
   `compose.yml`
 - `just lock` re-pins `requirements*.txt` from `requirements*.in` (needs `uv`)
@@ -104,16 +125,17 @@ in your list, never the word. `just test` runs the same check skipped, plus a ge
 
 ## Deploying
 
-No prebuilt image is published on any registry: every deployment builds the app's image from the repository
-(`build: .`, `pull_policy: build`), tagged `MOONIE_SIGNAL_IMAGE`. There are two ways, both running the same
-`compose.yml`.
+Each release publishes the app's image on GitHub's registry, and `compose.yml` names the one of its version
+(`MOONIE_SIGNAL_IMAGE` names another). `docker compose up -d` pulls it when it is missing, and builds it from the
+repository when it cannot be pulled (`build: .`, `pull_policy: missing`); `docker compose build` or
+`docker compose up -d --build` builds it from your checkout. There are two ways, both running the same `compose.yml`.
 
 **Docker Compose or Portainer, without just.** Clone or download the repository, then:
 
 1. `docker network create --internal moonie-signal-hook` once, and attach the webhook receiver to it.
 2. Copy `.env.example` to `.env` and fill it in; write `secrets/push_token` as `.env.example` says.
 3. Put the signal-cli data folder in `./signal-cli` (owned 1000:1000), or link the account with signal-cli.
-4. `docker compose up -d`: it builds the image and starts the stack. `docker compose logs -f moonie` follows it.
+4. `docker compose up -d`: it pulls the image (or builds it) and starts the stack. `docker compose logs -f moonie` follows it.
 
 In Portainer CE, deploy a **Repository** (Git) stack with `compose.yml` as its Compose path, the settings as the
 stack's environment variables, and absolute host paths in `MOONIE_SIGNAL_DATA_DIR` and `MOONIE_SIGNAL_SECRETS_DIR`:
