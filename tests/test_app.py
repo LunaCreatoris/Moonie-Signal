@@ -256,6 +256,36 @@ def test_a_group_update_drops_the_cached_members(relay, clock, sync):
     assert len(hooks()) == 1 and len(lookups()) == 2
 
 
+@pytest.mark.parametrize(
+    "events", [("closed", "opened"), ("closed",), ("opened",)], ids=["drop-and-reconnect", "drop", "connect"]
+)
+@responses.activate
+def test_a_websocket_drop_or_connect_drops_the_cached_members(relay, clock, events):
+    # A group update sent while the WebSocket was down is never seen: the cached list cannot be trusted any more
+    responses.get(GROUP_URL, json=members({"uuid": ALICE}))
+    responses.get(GROUP_URL, json=members({"uuid": ALICE}, {"uuid": STRANGER}))
+    assert relay.members_allowed(GROUP, None) is True
+    for event in events:
+        getattr(relay, f"websocket_{event}")()
+    assert relay.members_allowed(GROUP, None) is False
+    assert len(lookups()) == 2
+
+
+@responses.activate
+def test_a_lookup_that_spans_a_websocket_drop_is_not_cached(relay, clock, monkeypatch):
+    responses.get(GROUP_URL, json=members({"uuid": ALICE}))
+    read = relay.read_group_entries
+
+    def read_across_a_drop(group):
+        entries = read(group)
+        relay.websocket_closed()
+        return entries
+
+    monkeypatch.setattr(relay, "read_group_entries", read_across_a_drop)
+    relay.members_allowed(GROUP, None)
+    assert relay.groups == {}
+
+
 @responses.activate
 def test_the_member_cache_is_bounded(relay, clock, monkeypatch):
     monkeypatch.setattr(app, "GROUP_CACHE_SIZE", 2)

@@ -38,7 +38,9 @@ cd moonie-signal
 
 Every command below runs from this folder, next to `compose.yml`. To update later, `git pull` (or a fresh archive), then
 start again: the new `compose.yml` names the image of the new version, which Docker pulls. If `MOONIE_SIGNAL_IMAGE`
-names an image of its own, change it yourself.
+names an image of its own, change it yourself. An `.env` that still says `MOONIE_SIGNAL_IMAGE=moonie-signal:local`
+keeps running the old image built under that name, whatever you pull: empty that line (or rebuild with
+`docker compose up -d --build`).
 
 ## The network {#network}
 

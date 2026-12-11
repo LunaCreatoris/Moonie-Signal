@@ -667,22 +667,32 @@ class Relay:
                 except queue.Empty:
                     pass
 
+    def forget_groups(self) -> None:
+        """Drop every cached member list, and any lookup in flight, as a group update may have been missed."""
+        with self.groups_lock:
+            self.groups.clear()
+            self.groups_epoch += 1
+
+    def websocket_opened(self) -> None:
+        # Updates sent while the WebSocket was down were never seen
+        self.forget_groups()
+        self.connected = True
+        log.info("websocket connected")
+
+    def websocket_closed(self) -> None:
+        # From now on a group update can go unseen: the push route must not trust the cached lists
+        self.forget_groups()
+        if self.connected:
+            self.down_since = time.monotonic()
+        self.connected = False
+        log.info("websocket closed")
+
     def receive_forever(self) -> None:
         """Hold the WebSocket, reconnecting every 5 seconds when it drops."""
         url = self.s.api_url.replace("http", "ws", 1) + "/v1/receive/" + quote(self.s.account, safe="")
-
-        def opened(_ws) -> None:
-            self.connected = True
-            log.info("websocket connected")
-
-        def closed(_ws, *_args) -> None:
-            if self.connected:
-                self.down_since = time.monotonic()
-            self.connected = False
-            log.info("websocket closed")
-
         app = websocket.WebSocketApp(
-            url, header={"User-Agent": USER_AGENT}, on_open=opened, on_close=closed,
+            url, header={"User-Agent": USER_AGENT},
+            on_open=lambda _ws: self.websocket_opened(), on_close=lambda _ws, *_args: self.websocket_closed(),
             on_message=lambda _ws, text: self.on_frame(text),
             on_error=lambda _ws, error: log.info("websocket error: %s", type(error).__name__),
         )  # fmt: skip

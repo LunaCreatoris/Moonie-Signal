@@ -37,8 +37,9 @@ Every step, Portainer included, is in [Deploying](#deploying) and in the guide.
 - **Filters**: a direct message goes through when its sender's uuid or number is in `WHITELIST_DIRECT`. A group
   message goes through when the group is in `ALLOWED_GROUPS` **and** every member, every pending invite and the sender
   are in `WHITELIST_GROUPS` (read from `/v1/groups/<account>/<group>?expand=true`, then kept 60 seconds per group and
-  dropped at once when a group update arrives: a member change takes effect within 60 seconds at most; an unreadable
-  list refuses the group and is never kept). Refusals are silent.
+  dropped at once when a group update arrives, and all of them whenever the connection to signal-cli drops or comes
+  back, since an update sent meanwhile is never seen: a member change takes effect within 60 seconds at most; an
+  unreadable list refuses the group and is never kept). Refusals are silent.
 - **Forwards** each allowed message to the webhook as a `POST` (payload version 1: `version`, `id`, `account`,
   `timestamp`, `chat`, `sender`, `text`, `mentions`, `quote`, `attachments` with base64 `data`, raw `envelope`), with
   `Idempotency-Key: <id>` and, when set, `Authorization: Bearer <webhook token>`. Retried only when the webhook was
@@ -129,6 +130,10 @@ Each release publishes the app's image on GitHub's registry, and `compose.yml` n
 (`MOONIE_SIGNAL_IMAGE` names another). `docker compose up -d` pulls it when it is missing, and builds it from the
 repository when it cannot be pulled (`build: .`, `pull_policy: missing`); `docker compose build` or
 `docker compose up -d --build` builds it from your checkout. There are two ways, both running the same `compose.yml`.
+
+**Updating from a local image.** An `.env` that still holds `MOONIE_SIGNAL_IMAGE=moonie-signal:local` keeps running
+the image already built under that name after a `git pull`: compose finds it and never pulls nor rebuilds. Clear
+that line to run the published image of the new version, or rebuild with `docker compose up -d --build`.
 
 **Docker Compose or Portainer, without just.** Clone or download the repository, then:
 
