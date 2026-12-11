@@ -1,7 +1,7 @@
 ---
 title: Moonie Signal
 description: Moonie Signal gives any program a Signal number.
-status: Version 4.0.0
+status: Version 4.0.1
 github: https://github.com/LunaCreatoris/Moonie-Signal
 order: 5
 ---
@@ -32,7 +32,7 @@ The logs only give counts and codes: never a number, an id, a name, a text or a 
 
 - [Getting started](getting-started.md): the two ways to deploy, the Signal account, the network, the token, the
   webhook and the start.
-- [Deploy with Portainer](portainer.md): the same relay as a Portainer stack built from the Git repository.
+- [Deploy with Portainer](portainer.md): the same relay as a Portainer stack deployed from the Git repository.
 - [Whitelists and groups](whitelists-and-groups.md): allow people and groups.
 - [Replying and sending](replying-and-sending.md): the webhook's answer and the send route.
 - [Troubleshooting](troubleshooting.md): read the logs and fix the common problems.

@@ -22,7 +22,7 @@ The image is published for linux/amd64 and linux/arm64 on GitHub's registry, `gh
 
 ```sh
 git clone https://github.com/LunaCreatoris/Moonie-Signal.git && cd Moonie-Signal
-docker pull ghcr.io/lunacreatoris/moonie-signal:4.0.0
+docker pull ghcr.io/lunacreatoris/moonie-signal:4.0.1
 cp .env.example .env   # fill it in, then write secrets/push_token as it says
 docker network create --internal moonie-signal-hook
 docker compose up -d   # the published image; `docker compose up -d --build` builds this checkout instead

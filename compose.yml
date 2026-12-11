@@ -13,7 +13,7 @@ name: moonie-signal
 services:
   moonie:
     # The published image of this version; MOONIE_SIGNAL_IMAGE names another one (moonie-signal:local, for example)
-    image: ${MOONIE_SIGNAL_IMAGE:-ghcr.io/lunacreatoris/moonie-signal:4.0.0}
+    image: ${MOONIE_SIGNAL_IMAGE:-ghcr.io/lunacreatoris/moonie-signal:4.0.1}
     build: .
     # Pulled when missing, built from this checkout when it cannot be pulled
     pull_policy: missing

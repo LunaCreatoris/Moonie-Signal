@@ -1,17 +1,17 @@
 ---
 title: Déployer avec Portainer
-description: Faire tourner le relais dans une pile Portainer CE déployée depuis le dépôt Git, sans just et sans image publiée.
+description: Faire tourner le relais dans une pile Portainer CE déployée depuis le dépôt Git, sans just, avec l'image publiée.
 order: 2
 ---
 
 ## Ce que fait Portainer ici {#what-works}
 
-Aucune image du relais n'est publiée : elle est construite à partir du dépôt. Dans Portainer, un seul type de pile
-le permet : **Repository** (une pile déployée depuis Git). Portainer clone le dépôt et lance `docker compose` dans
-ce clone : `compose.yml` y construit l'image du relais, à chaque déploiement et à chaque mise à jour.
+L'image du relais est publiée sur le registre de GitHub, et `compose.yml` désigne celle de sa version. Déployez-la
+dans une pile **Repository** (une pile déployée depuis Git) : Portainer clone le dépôt et lance `docker compose` dans
+ce clone, qui récupère cette image (il ne la construit à partir du clone que s'il ne peut pas la récupérer). Une mise
+à jour de la pile apporte le nouveau `compose.yml`, donc l'image de la nouvelle version.
 
-- Les piles **Web editor** et **Upload** ne contiennent que le fichier compose, sans copie du dépôt : l'image du
-  relais ne peut pas être construite ainsi. Elles ne servent plus bas que pour une pile signal-cli temporaire.
+- Les piles **Web editor** et **Upload** ne servent plus bas que pour une pile signal-cli temporaire.
 - **Chemins relatifs** : dans Portainer Community Edition, une pile Git ne résout pas les dossiers `./signal-cli`
   et `./secrets` de `compose.yml` (cette option est réservée à la Business Edition). Donnez-leur des chemins
   absolus sur l'hôte avec `MOONIE_SIGNAL_DATA_DIR` et `MOONIE_SIGNAL_SECRETS_DIR`.
@@ -94,16 +94,17 @@ MOONIE_SIGNAL_SECRETS_DIR=/srv/moonie-signal/secrets
 ```
 
 Ces valeurs restent dans Portainer, jamais dans le dépôt. Puis **Deploy the stack** : Portainer clone le dépôt,
-construit l'image du relais et démarre les deux conteneurs.
+récupère l'image du relais et démarre les deux conteneurs.
 
 ## Vérifier et mettre à jour {#check-and-update}
 
 Dans **Containers**, ouvrez le journal du relais (`moonie-signal-moonie-1`) : il doit montrer
 `websocket connected`. Écrivez au bot depuis un numéro de la liste blanche : le message arrive sur le webhook.
 
-Pour mettre à jour, ouvrez la pile et choisissez **Pull and redeploy** : Portainer récupère les nouveaux commits
-et reconstruit l'image. Les **GitOps updates** peuvent le faire d'elles-mêmes, par interrogation régulière ou par
-webhook. Pour changer un réglage, modifiez les variables d'environnement de la pile, puis redéployez.
+Pour mettre à jour, ouvrez la pile et choisissez **Pull and redeploy** : Portainer récupère les nouveaux commits, dont
+le `compose.yml` désigne l'image de la nouvelle version, et la récupère. Les **GitOps updates** peuvent le faire
+d'elles-mêmes, par interrogation régulière ou par webhook. Pour changer un réglage, modifiez les variables
+d'environnement de la pile, puis redéployez.
 
 ## Le jeton du webhook {#webhook-token}
 

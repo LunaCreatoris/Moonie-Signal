@@ -10,14 +10,14 @@ order: 1
 - Un service qui reçoit le webhook : une adresse HTTP qui accepte un `POST` en JSON et répond en JSON.
 - Un numéro de téléphone pour le compte Signal du bot. Un numéro à part est conseillé : le relais répond à tout ce
   que ce compte reçoit des personnes autorisées.
-- Une copie du dépôt : l'image du relais est construite à partir de lui, car aucune image n'est publiée sur un
-  registre.
+- Une copie du dépôt : son `compose.yml` récupère l'image du relais publiée pour sa version sur le registre de GitHub
+  (`ghcr.io/lunacreatoris/moonie-signal`), et ne la construit à partir du dépôt que s'il ne peut pas la récupérer.
 
 Un seul relais par compte Signal : deux relais sur le même compte répondraient chacun à chaque message.
 
 ## Deux façons de déployer {#deployment-paths}
 
-Les deux voies lancent le même `compose.yml` et construisent la même image à partir du dépôt :
+Les deux voies lancent le même `compose.yml` et la même image :
 
 1. **Docker Compose ou Portainer, sans just.** De simples commandes `docker compose`, sur tout hôte qui a Docker.
    Dans Portainer, le relais est une pile déployée depuis le dépôt Git : voir
@@ -36,8 +36,9 @@ git clone https://github.com/LunaCreatoris/Moonie-Signal.git moonie-signal
 cd moonie-signal
 ```
 
-Toutes les commandes qui suivent se lancent depuis ce dossier, à côté de `compose.yml`. Pour mettre à jour plus
-tard : `git pull` (ou une nouvelle archive), puis relancez : l'image est reconstruite à partir du nouveau code.
+Toutes les commandes qui suivent se lancent depuis ce dossier, à côté de `compose.yml`. Pour mettre à jour plus tard :
+`git pull` (ou une nouvelle archive), puis relancez : le nouveau `compose.yml` désigne l'image de la nouvelle version,
+que Docker récupère. Si `MOONIE_SIGNAL_IMAGE` désigne une image à vous, changez-la vous-même.
 
 ## Le réseau {#network}
 
@@ -81,7 +82,8 @@ MOONIE_SIGNAL_WHITELIST_DIRECT=+15555550101
 
 - `MOONIE_SIGNAL_ACCOUNT` est le numéro du bot, au format international : `+` puis les chiffres.
 - `MOONIE_SIGNAL_WEBHOOK_URL` est l'adresse complète du webhook (voir plus bas).
-- `MOONIE_SIGNAL_IMAGE` est l'étiquette de l'image du relais, construite depuis votre copie du dépôt.
+- `MOONIE_SIGNAL_IMAGE` est l'image du relais. Vide, c'est celle publiée pour cette version ; un autre nom, comme
+  `moonie-signal:local`, est celle que `docker compose build` construit à partir de votre copie du dépôt.
 - `MOONIE_SIGNAL_DATA_DIR` et `MOONIE_SIGNAL_SECRETS_DIR` placent ailleurs sur l'hôte le dossier du compte et
   celui du jeton. Laissés vides, ce sont `./signal-cli` et `./secrets`, à côté de `compose.yml`.
 
@@ -158,8 +160,9 @@ Une installation testée avec n8n, nœud par nœud, est décrite dans [Cas test�
 
 ## Lancer {#start}
 
-Arrêtez d'abord tout autre relais du même compte. Lancez ensuite la pile par l'une des deux voies : chaque
-lancement construit l'image du relais depuis votre copie du dépôt.
+Arrêtez d'abord tout autre relais du même compte. Lancez ensuite la pile par l'une des deux voies : le premier lancement
+récupère l'image du relais publiée pour cette version, ou la construit à partir de votre copie du dépôt s'il ne peut pas
+la récupérer (`docker compose up -d --build` la construit toujours).
 
 ### Avec Docker Compose {#start-compose}
 
