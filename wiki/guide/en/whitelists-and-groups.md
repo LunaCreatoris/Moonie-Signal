@@ -62,7 +62,9 @@ MOONIE_SIGNAL_WHITELIST_GROUPS=5d1f0b0e-3a3c-4c1f-9a51-6f0e2b1c7d42,+15555550102
 ```
 
 - The member list is read from signal-cli and kept for 60 seconds per group, so a busy group costs one lookup a
-  minute. A group update seen by the bot drops it at once; any other change takes effect within 60 seconds at most.
+  minute. A group update seen by the bot drops it at once, and every list is dropped whenever the connection to
+  signal-cli drops or comes back, since an update sent meanwhile is never seen; any other change takes effect within
+  60 seconds at most.
   If a stranger joins the group or is invited, the bot stays silent in that group until the person leaves or is
   added to the list.
 - If the member list cannot be read, the group is refused.
