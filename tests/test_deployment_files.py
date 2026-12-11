@@ -41,12 +41,23 @@ def test_compose_passes_every_documented_setting_from_env():
         assert environment[name].startswith("${" + name + ":"), f"{name} is not read from .env"
 
 
-def test_compose_builds_the_image_from_the_checkout():
+def test_compose_pulls_the_published_image_or_builds_the_checkout():
     service = COMPOSE.split("\n  moonie:\n", 1)[1].split("\n  signal:\n", 1)[0]
+    version = re.search(r'^VERSION = "([^"]+)"$', (ROOT / "app.py").read_text(encoding="utf-8"), re.MULTILINE).group(1)
+    # The image the release workflow publishes for this version, still renamed by MOONIE_SIGNAL_IMAGE
+    assert re.search(
+        r"^    image: \$\{MOONIE_SIGNAL_IMAGE:-ghcr\.io/lunacreatoris/moonie-signal:" + re.escape(version) + r"\}$",
+        service,
+        re.MULTILINE,
+    )
+    # Pulled when missing, else built from the checkout: `docker compose build` still works
     assert re.search(r"^    build: \.$", service, re.MULTILINE)
-    # No image is published: every `up`, a Portainer redeploy included, builds the checkout's code
-    assert re.search(r"^    pull_policy: build$", service, re.MULTILINE)
-    assert re.search(r"^    image: \$\{MOONIE_SIGNAL_IMAGE:-[^}]+\}$", service, re.MULTILINE)
+    assert re.search(r"^    pull_policy: missing$", service, re.MULTILINE)
+
+
+def test_the_example_keeps_the_published_image():
+    # A name in .env.example would replace compose.yml's default image in every .env copied from it
+    assert re.search(r"^MOONIE_SIGNAL_IMAGE=$", ENV_EXAMPLE, re.MULTILINE)
 
 
 # ${NAME}, ${NAME:-default} or ${NAME:?message}, as Compose interpolates them
