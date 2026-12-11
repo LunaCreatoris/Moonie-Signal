@@ -1,6 +1,6 @@
 ---
 title: Moonie Signal
-description: Moonie Signal sits in front of signal-cli and translates it.
+description: Moonie Signal gives any program a Signal number.
 status: Version 4.0.0
 github: https://github.com/LunaCreatoris/Moonie-Signal
 order: 5
@@ -8,8 +8,8 @@ order: 5
 
 ## What Moonie Signal does {#what-signal-does}
 
-Moonie Signal sits in front of signal-cli and translates it. Instead of its raw API, you get a simple route to send
-messages, and every message received reaches your webhook (n8n, for example) in a stable format.
+Moonie Signal gives any program a Signal number: one HTTP route to send messages, and every message received
+forwarded to your webhook. Made for automation tools, bots and alert scripts.
 
 The Signal account runs in
 [signal-cli-rest-api](https://github.com/bbernhard/signal-cli-rest-api); the relay listens to its messages and

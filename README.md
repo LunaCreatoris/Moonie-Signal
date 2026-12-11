@@ -1,7 +1,7 @@
 # Moonie Signal
 
-Moonie Signal sits in front of signal-cli and translates it. Instead of its raw API, you get a simple route to send
-messages, and every message received reaches your webhook (n8n, for example) in a stable format.
+Moonie Signal gives any program a Signal number: one HTTP route to send messages, and every message received
+forwarded to your webhook. Made for automation tools, bots and alert scripts.
 
 It talks to signal-cli through
 [signal-cli-rest-api](https://github.com/bbernhard/signal-cli-rest-api) in `json-rpc` mode. One Python file
