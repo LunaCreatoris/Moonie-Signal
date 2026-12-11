@@ -1,17 +1,17 @@
 ---
 title: Deploy with Portainer
-description: Run the relay as a Portainer CE stack deployed from the Git repository, with no just and no published image.
+description: Run the relay as a Portainer CE stack deployed from the Git repository, with no just, on the published image.
 order: 2
 ---
 
 ## What Portainer does here {#what-works}
 
-No image of the relay is published: it is built from the repository. In Portainer, that works with one stack type
-only, **Repository** (a stack deployed from Git). Portainer clones the repository and runs `docker compose` in the
-clone, so `compose.yml` builds the relay's image there, at every deployment and every update.
+The relay's image is published on GitHub's registry, and `compose.yml` names the one of its version. Deploy it as a
+**Repository** stack (a stack deployed from Git): Portainer clones the repository and runs `docker compose` in the
+clone, which pulls that image (it builds it from the clone only when it cannot be pulled). An update of the stack
+brings the new `compose.yml`, so the new version's image.
 
-- **Web editor** and **Upload** stacks hold the compose file alone, with no copy of the repository: the relay's
-  image cannot be built that way. They are only used below for a temporary signal-cli stack.
+- **Web editor** and **Upload** stacks are only used below for a temporary signal-cli stack.
 - **Relative paths**: in Portainer Community Edition, a Git stack does not resolve the `./signal-cli` and
   `./secrets` folders of `compose.yml` (that option belongs to the Business Edition). Give them absolute paths on
   the host with `MOONIE_SIGNAL_DATA_DIR` and `MOONIE_SIGNAL_SECRETS_DIR`.
@@ -91,14 +91,15 @@ MOONIE_SIGNAL_SECRETS_DIR=/srv/moonie-signal/secrets
 ```
 
 These values stay in Portainer, never in the repository. Then **Deploy the stack**: Portainer clones the repository,
-builds the relay's image and starts both containers.
+pulls the relay's image and starts both containers.
 
 ## Check and update {#check-and-update}
 
 In **Containers**, open the relay's log (`moonie-signal-moonie-1`): it should show `websocket connected`.
 Write to the bot from a whitelisted number: the message reaches the webhook.
 
-To update, open the stack and use **Pull and redeploy**: Portainer fetches the new commits and rebuilds the image.
+To update, open the stack and use **Pull and redeploy**: Portainer fetches the new commits, whose
+`compose.yml` names the new version's image, and pulls it.
 **GitOps updates** can do it on their own, by polling or webhook. Changing a setting is done in the same stack's
 environment variables, then redeploying.
 

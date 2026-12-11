@@ -1,7 +1,7 @@
 ---
 title: Moonie Signal
 description: Moonie Signal donne un numéro Signal à n'importe quel programme.
-status: Version 4.0.0
+status: Version 4.0.1
 github: https://github.com/LunaCreatoris/Moonie-Signal
 order: 5
 ---
@@ -34,7 +34,7 @@ jeton.
 
 - [Démarrer](getting-started.md) : les deux façons de déployer, le compte Signal, le réseau, le jeton, le webhook
   et le lancement.
-- [Déployer avec Portainer](portainer.md) : le même relais dans une pile Portainer construite depuis le dépôt Git.
+- [Déployer avec Portainer](portainer.md) : le même relais dans une pile Portainer déployée depuis le dépôt Git.
 - [Listes blanches et groupes](whitelists-and-groups.md) : autoriser des personnes et des groupes.
 - [Répondre et envoyer](replying-and-sending.md) : la réponse du webhook et la route d'envoi.
 - [Dépannage](troubleshooting.md) : lire les journaux et régler les problèmes courants.

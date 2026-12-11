@@ -36,7 +36,7 @@ from urllib3.exceptions import ConnectTimeoutError, NewConnectionError
 from urllib3.util.retry import Retry
 from werkzeug.exceptions import RequestEntityTooLarge
 
-VERSION = "4.0.0"
+VERSION = "4.0.1"
 USER_AGENT = f"moonie-signal/{VERSION}"
 log = logging.getLogger("moonie-signal")
 
