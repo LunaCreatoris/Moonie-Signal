@@ -52,6 +52,11 @@ IDEMPOTENCY_KEYS = 256
 REST_SECONDS = 10
 SEND_SECONDS = 60
 HEALTH_GRACE_SECONDS = 120
+# Group member lists are read once per group and kept this long: a member who joins or leaves, or a whitelist
+# change on the Signal side, takes effect within this delay at most (a group update seen on the WebSocket applies
+# at once). Failed lookups are never kept.
+GROUP_CACHE_SECONDS = 60
+GROUP_CACHE_SIZE = 64
 
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.I | re.A)
 NUMBER = re.compile(r"\+[1-9][0-9]{6,14}", re.A)
@@ -506,9 +511,8 @@ def _count(value: object) -> int | None:
     return value if ok else None
 
 
-def parse_frame(frame: object, account: str) -> dict | None:
-    """One WebSocket frame: the normalized message, or None for anything not relayed (receipts, typing, syncs,
-    edits, reactions, stories, group updates, own or other-account messages, empty or malformed frames)."""
+def _envelope(frame: object, account: str) -> object:
+    """The envelope of a frame for `account` (bare, or in `params` or `result`), else None."""
     holder = frame if isinstance(frame, dict) and "envelope" in frame else None
     for wrapper in ("params", "result"):
         inner = frame.get(wrapper) if isinstance(frame, dict) else None
@@ -516,7 +520,28 @@ def parse_frame(frame: object, account: str) -> dict | None:
             holder = inner
     if holder is None or as_number(holder.get("account")) != account:
         return None
-    env = holder["envelope"]
+    return holder["envelope"]
+
+
+def updated_group(frame: object, account: str) -> str | None:
+    """The group a frame reports as changed (a group update from a member, or one the account made on another
+    device), else None."""
+    env = _envelope(frame, account)
+    if not isinstance(env, dict):
+        return None
+    sync = env.get("syncMessage")
+    sent = sync.get("sentMessage") if isinstance(sync, dict) else None
+    for data in (env.get("dataMessage"), sent):
+        info = data.get("groupInfo") if isinstance(data, dict) else None
+        if isinstance(info, dict) and info.get("type") not in ("DELIVER", None):
+            return as_group(info.get("groupId"))
+    return None
+
+
+def parse_frame(frame: object, account: str) -> dict | None:
+    """One WebSocket frame: the normalized message, or None for anything not relayed (receipts, typing, syncs,
+    edits, reactions, stories, group updates, own or other-account messages, empty or malformed frames)."""
+    env = _envelope(frame, account)
     if not isinstance(env, dict) or any(env.get(k) is not None for k in IGNORED_KINDS):
         return None
     data = env.get("dataMessage")
@@ -607,6 +632,11 @@ class Relay:
         self.keys: OrderedDict[str, tuple[bytes, int | None, dict | None]] = OrderedDict()
         self.keys_lock = threading.Lock()
         self.pushes = threading.BoundedSemaphore(3)
+        # group -> (expiry on self.clock, member entries); shared by the worker and the push threads
+        self.groups: OrderedDict[str, tuple[float, list[tuple[str | None, str | None]]]] = OrderedDict()
+        self.groups_lock = threading.Lock()
+        self.groups_epoch = 0
+        self.clock = time.monotonic
         self.connected = False
         self.down_since = time.monotonic()
         self.count = 0
@@ -616,9 +646,11 @@ class Relay:
     def on_frame(self, text: str) -> None:
         """One WebSocket text frame: parse, dedupe, queue (oldest dropped when full)."""
         try:
-            message = parse_frame(json.loads(text), self.s.account)
+            frame = json.loads(text)
         except ValueError:
             return
+        self.forget_updated_group(frame)
+        message = parse_frame(frame, self.s.account)
         if message is None or message["id"] in self.seen:
             return
         self.seen[message["id"]] = None
@@ -668,12 +700,34 @@ class Relay:
 
     # Policy
 
-    def members_allowed(self, group: str, sender: dict | None) -> bool | None:
-        """Whether every member and pending invite of `group` (and the sender) is in WHITELIST_GROUPS; None when the
-        member list cannot be read. The account itself is left out."""
-        allowed = self.s.whitelist_groups
-        if not allowed:
-            return False
+    def forget_updated_group(self, frame: object) -> None:
+        """Drop the cached members of a group that a frame reports as changed."""
+        group = updated_group(frame, self.s.account)
+        if group is not None:
+            with self.groups_lock:
+                self.groups.pop(group, None)
+                self.groups_epoch += 1
+
+    def group_entries(self, group: str) -> list[tuple[str | None, str | None]] | None:
+        """The (number, uuid) of every member and pending invite of `group`, from the cache while it is fresh;
+        None when the list cannot be read (never cached)."""
+        with self.groups_lock:
+            cached = self.groups.get(group)
+            if cached is not None and cached[0] > self.clock():
+                return cached[1]
+            epoch = self.groups_epoch
+        entries = self.read_group_entries(group)
+        if entries is not None:
+            with self.groups_lock:
+                # An update seen during the lookup may predate the answer: keep nothing then
+                if epoch == self.groups_epoch:
+                    self.groups.pop(group, None)
+                    self.groups[group] = (self.clock() + GROUP_CACHE_SECONDS, entries)
+                    while len(self.groups) > GROUP_CACHE_SIZE:
+                        self.groups.popitem(last=False)
+        return entries
+
+    def read_group_entries(self, group: str) -> list[tuple[str | None, str | None]] | None:
         url = f"{self.s.api_url}/v1/groups/{quote(self.s.account, safe='')}/{quote(rest_group(group), safe='=')}"
         try:
             answer = self.rest.get(url, params={"expand": "true"}, timeout=REST_SECONDS)
@@ -693,6 +747,17 @@ class Relay:
             if number is None and uid is None:
                 return None
             entries.append((number, uid))
+        return entries
+
+    def members_allowed(self, group: str, sender: dict | None) -> bool | None:
+        """Whether every member and pending invite of `group` (and the sender) is in WHITELIST_GROUPS; None when the
+        member list cannot be read. The account itself is left out."""
+        allowed = self.s.whitelist_groups
+        if not allowed:
+            return False
+        entries = self.group_entries(group)
+        if entries is None:
+            return None
         own = {uid for number, uid in entries if number == self.s.account}
         for number, uid in entries:
             if number == self.s.account or (uid is not None and uid in own):

@@ -61,8 +61,10 @@ MOONIE_SIGNAL_ALLOWED_GROUPS=group.QUFFQ0F3UUZCZ2NJQ1FvTERBME9EeEFSRWhNVUZSWVhHQ
 MOONIE_SIGNAL_WHITELIST_GROUPS=5d1f0b0e-3a3c-4c1f-9a51-6f0e2b1c7d42,+15555550102
 ```
 
-- The member list is read again from signal-cli for every message. If a stranger joins the group or is invited, the
-  bot stays silent in that group until the person leaves or is added to the list.
+- The member list is read from signal-cli and kept for 60 seconds per group, so a busy group costs one lookup a
+  minute. A group update seen by the bot drops it at once; any other change takes effect within 60 seconds at most.
+  If a stranger joins the group or is invited, the bot stays silent in that group until the person leaves or is
+  added to the list.
 - If the member list cannot be read, the group is refused.
 - A member known only by a `PNI:` id is written `PNI:` followed by the uuid.
 - With `MOONIE_SIGNAL_ALLOWED_GROUPS` filled but `MOONIE_SIGNAL_WHITELIST_GROUPS` empty, no group is served: the log
