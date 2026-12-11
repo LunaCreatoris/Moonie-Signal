@@ -20,8 +20,9 @@ accepts a JSON `POST` and answers in JSON), and a phone number for the bot's Sig
   reactions, deletions, view-once and group updates are ignored; a message seen twice is relayed once.
 - **Filters**: a direct message goes through when its sender's uuid or number is in `WHITELIST_DIRECT`. A group
   message goes through when the group is in `ALLOWED_GROUPS` **and** every member, every pending invite and the sender
-  are in `WHITELIST_GROUPS` (read from `/v1/groups/<account>/<group>?expand=true` for each message; an unreadable list
-  refuses the group). Refusals are silent.
+  are in `WHITELIST_GROUPS` (read from `/v1/groups/<account>/<group>?expand=true`, then kept 60 seconds per group and
+  dropped at once when a group update arrives: a member change takes effect within 60 seconds at most; an unreadable
+  list refuses the group and is never kept). Refusals are silent.
 - **Forwards** each allowed message to the webhook as a `POST` (payload version 1: `version`, `id`, `account`,
   `timestamp`, `chat`, `sender`, `text`, `mentions`, `quote`, `attachments` with base64 `data`, raw `envelope`), with
   `Idempotency-Key: <id>` and, when set, `Authorization: Bearer <webhook token>`. Retried only when the webhook was

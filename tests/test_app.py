@@ -152,6 +152,133 @@ def test_group_with_a_stranger_or_unknown_members_is_silent(relay, answer):
     assert hooks() == [] and sends() == []
 
 
+# Group membership cache: one member list lookup per group and TTL, so a busy group does not stall the worker
+
+
+GROUP_URL = f"{API}/v1/groups/%2B15555550100/{REST_GROUP}"
+
+
+class Clock:
+    def __init__(self):
+        self.now = 1000.0
+
+    def __call__(self):
+        return self.now
+
+
+@pytest.fixture
+def clock(relay):
+    relay.clock = Clock()
+    return relay.clock
+
+
+def lookups():
+    return [c for c in responses.calls if c.request.url.split("?")[0] == GROUP_URL]
+
+
+def group_update(timestamp=1731500000500, sync=False):
+    info = {"groupId": GROUP_B64, "type": "UPDATE", "revision": 7}
+    envelope = {"sourceUuid": ALICE, "sourceNumber": ALICE_NUMBER, "timestamp": timestamp}
+    if sync:
+        envelope["syncMessage"] = {"sentMessage": {"timestamp": timestamp, "groupInfo": info}}
+    else:
+        envelope["dataMessage"] = {"timestamp": timestamp, "groupInfo": info}
+    return json.dumps({"params": {"account": ACCOUNT, "envelope": envelope}})
+
+
+@responses.activate
+def test_messages_of_one_group_share_one_member_lookup_within_the_ttl(relay, clock):
+    responses.get(GROUP_URL, json=members({"uuid": ALICE}))
+    responses.post(HOOK, json={})
+    for n in range(5):
+        clock.now += 1
+        run(relay, frame(group=GROUP_B64, timestamp=1731500000000 + n))
+    assert len(hooks()) == 5 and len(lookups()) == 1
+
+
+@responses.activate
+def test_members_are_read_again_once_the_ttl_is_over(relay, clock):
+    responses.get(GROUP_URL, json=members({"uuid": ALICE}))
+    responses.post(HOOK, json={})
+    run(relay, frame(group=GROUP_B64, timestamp=1))
+    clock.now += app.GROUP_CACHE_SECONDS - 0.1
+    run(relay, frame(group=GROUP_B64, timestamp=2))
+    assert len(lookups()) == 1
+    clock.now += 0.2
+    run(relay, frame(group=GROUP_B64, timestamp=3))
+    assert len(hooks()) == 3 and len(lookups()) == 2
+
+
+@responses.activate
+def test_a_stranger_joining_silences_the_group_once_the_ttl_is_over(relay, clock):
+    responses.get(GROUP_URL, json=members({"uuid": ALICE}))
+    responses.get(GROUP_URL, json=members({"uuid": ALICE}, {"uuid": STRANGER}))
+    responses.post(HOOK, json={})
+    run(relay, frame(group=GROUP_B64, timestamp=1))
+    clock.now += app.GROUP_CACHE_SECONDS + 0.1
+    run(relay, frame(group=GROUP_B64, timestamp=2))
+    assert len(hooks()) == 1 and len(lookups()) == 2
+
+
+@responses.activate
+def test_a_stranger_removed_serves_the_group_again_once_the_ttl_is_over(relay, clock):
+    responses.get(GROUP_URL, json=members({"uuid": ALICE}, {"uuid": STRANGER}))
+    responses.get(GROUP_URL, json=members({"uuid": ALICE}))
+    responses.post(HOOK, json={})
+    run(relay, frame(group=GROUP_B64, timestamp=1))
+    run(relay, frame(group=GROUP_B64, timestamp=2))
+    assert hooks() == [] and len(lookups()) == 1
+    clock.now += app.GROUP_CACHE_SECONDS + 0.1
+    run(relay, frame(group=GROUP_B64, timestamp=3))
+    assert len(hooks()) == 1 and len(lookups()) == 2
+
+
+@pytest.mark.parametrize("failure", [{"json": {"error": "boom"}}, {"status": 500}], ids=["bad-body", "http-500"])
+@responses.activate
+def test_a_failed_member_lookup_is_not_cached(relay, clock, failure):
+    responses.get(GROUP_URL, **failure)
+    responses.get(GROUP_URL, json=members({"uuid": ALICE}))
+    responses.post(HOOK, json={})
+    run(relay, frame(group=GROUP_B64, timestamp=1))
+    run(relay, frame(group=GROUP_B64, timestamp=2))
+    assert len(hooks()) == 1 and len(lookups()) == 2
+
+
+@pytest.mark.parametrize("sync", [False, True], ids=["from-a-member", "from-the-account"])
+@responses.activate
+def test_a_group_update_drops_the_cached_members(relay, clock, sync):
+    responses.get(GROUP_URL, json=members({"uuid": ALICE}))
+    responses.get(GROUP_URL, json=members({"uuid": ALICE}, {"uuid": STRANGER}))
+    responses.post(HOOK, json={})
+    run(relay, frame(group=GROUP_B64, timestamp=1))
+    run(relay, group_update(sync=sync))
+    run(relay, frame(group=GROUP_B64, timestamp=2))
+    assert len(hooks()) == 1 and len(lookups()) == 2
+
+
+@responses.activate
+def test_the_member_cache_is_bounded(relay, clock, monkeypatch):
+    monkeypatch.setattr(app, "GROUP_CACHE_SIZE", 2)
+    groups = ["group:" + base64.b64encode(bytes([n]) * 32).decode() for n in range(3)]
+    for group in groups:
+        responses.get(f"{API}/v1/groups/%2B15555550100/{app.rest_group(group)}", json=members({"uuid": ALICE}))
+    for group in groups:
+        assert relay.members_allowed(group, None) is True
+    assert list(relay.groups) == groups[1:]
+    assert relay.members_allowed(groups[0], None) is True
+    assert len(responses.calls) == 4
+
+
+@responses.activate
+def test_push_and_receive_share_the_member_cache(relay, clock):
+    responses.get(GROUP_URL, json=members({"uuid": ALICE}))
+    responses.post(HOOK, json={})
+    responses.post(f"{API}/v2/send", json={"timestamp": "42"})
+    run(relay, frame(group=GROUP_B64))
+    answer = push(app.create_app(relay).test_client(), {"to": [GROUP], "text": "hi"})
+    assert answer.status_code == 200 and len(lookups()) == 1
+
+
 @responses.activate
 def test_webhook_retried_on_503_then_lost_without_reply(relay):
     responses.post(HOOK, status=503)
